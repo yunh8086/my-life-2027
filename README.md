@@ -1,35 +1,75 @@
-# MY LIFE 2027
+# My Franklin 2027
 
-HTML, CSS, JavaScript를 `index.html` 하나에 넣은 개인 라이프 플래너입니다. 이미지는 `img/` 폴더에 분리했습니다.
+나를 위한 프랭클린식 웹 다이어리입니다.
+오늘 · 캘린더(연/월/주) · 할 일(A/B/C) · 2027 플랜 · D-Day · 가계부 · 갤러리 · 게시판 · 커리어(이력서/자기소개서) · 설정
 
-## 포함 기능
-- Google 로그인 / 로그아웃 (Supabase Auth)
-- Dashboard: 프로젝트·할 일·이번 달 수입/지출·예정 일정 요약
-- Calendar: 개인/가족 일정 등록, 월간 보기, 구성원 구분
-- To-do & Planner: 프로젝트와 할 일 등록, 완료 체크, 삭제
-- Career Growth: 자격증·교육·학력·경력·직무 역량 기록
-- Finance: 수입·지출 수동 입력 및 합계
-- 반응형 레이아웃
+- 빌드 과정이 없어요. 파일을 GitHub에 올리기만 하면 바로 작동해요.
+- 데이터는 Supabase에 저장되고, 로그인한 본인만 볼 수 있어요.
 
-## Supabase 연결 정보
-`index.html`에 아래 프로젝트 정보가 반영되어 있습니다.
-- Project URL: `https://hmnbpbnmoiwxwkioknlc.supabase.co`
-- Browser key: 제공받은 `sb_publishable_...` 키
+---
 
-Publishable key는 브라우저에 노출되는 용도의 키입니다. Secret key 또는 service_role 키를 HTML에 넣지 마세요. 데이터 보호는 RLS 정책으로 적용합니다.
+## 1단계 · Supabase에 표 만들기 (3분)
 
-## 설치 순서
-1. Supabase 대시보드에서 해당 프로젝트를 엽니다.
-2. **SQL Editor → New query**를 선택합니다.
-3. `supabase/schema.sql` 전체를 붙여넣고 Run을 누릅니다.
-4. Supabase **Authentication → Providers → Google**에서 Google provider를 활성화하고 Google OAuth Client ID/Secret을 등록합니다.
-5. Supabase **Authentication → URL Configuration**의 Site URL에 GitHub Pages 주소를 등록합니다. 예: `https://YOUR_GITHUB_NAME.github.io/my-life-2027/`
-6. Redirect URLs에도 같은 GitHub Pages 주소와 필요한 callback URL을 등록합니다. Google Cloud Console의 OAuth 승인된 리디렉션 URI에는 Supabase가 안내하는 callback URL을 등록합니다.
-7. GitHub 저장소에 ZIP 안의 파일과 폴더를 업로드하고 Pages를 `main` / `/(root)`로 설정합니다.
+1. https://supabase.com/dashboard 에서 내 프로젝트를 열어요.
+2. 왼쪽 메뉴에서 **SQL Editor**를 열고 **New query**를 눌러요.
+3. 이 폴더의 `supabase/schema.sql` 내용을 **전부 복사해서 붙여넣고 Run**을 눌러요.
+   - "Success. No rows returned"가 나오면 완료예요.
+   - 여러 번 실행해도 안전해요.
 
-## 주의
-- Google OAuth를 설정하기 전에는 Google 로그인 버튼이 실제 로그인을 완료하지 못합니다.
-- SQL 실행 후에도 로그인/데이터 저장을 직접 테스트해야 합니다.
-- 가족 구성원별 표시는 한 계정 내 분류 기능이며, 가족 구성원별 별도 로그인/공유 권한은 포함하지 않습니다.
-- 현재 데이터 수정 기능, 반복 일정, 사진 갤러리, D-Day 전용 관리, 이력서/자기소개서 생성, 월별 예산 분석은 포함하지 않습니다.
-- Supabase publishable key는 공개 가능하지만 RLS를 비활성화하거나 무제한 정책을 만들지 마세요.
+## 2단계 · 내 계정 하나만 만들기 (2분)
+
+회원가입 화면은 없어요. 계정은 관리 화면에서 딱 하나만 만들어요.
+
+1. **Authentication → Users → Add user → Create new user**
+2. 내 이메일과 비밀번호를 넣고 **Auto Confirm User**에 체크한 뒤 만들어요.
+3. **Authentication → Sign In / Providers**(또는 Settings)에서
+   **Allow new users to sign up**을 **끄고** 저장해요.
+   → 다른 사람은 절대 가입할 수 없어요.
+
+## 3단계 · GitHub에 올리기 (5분)
+
+1. GitHub에서 **New repository**를 만들어요. (예: `my-franklin`, **Public**)
+2. 새 리포지토리 화면에서 **uploading an existing file**을 누르고
+   이 폴더 **안의 내용 전체**(`index.html`, `css`, `js`, `supabase`, `README.md`)를 끌어다 놓은 뒤 **Commit changes**를 눌러요.
+   - `index.html`이 리포지토리 맨 바깥(루트)에 있어야 해요.
+3. **Settings → Pages**에서
+   - Source: **Deploy from a branch**
+   - Branch: **main**, 폴더 **/(root)** → **Save**
+   - gh-pages 브랜치를 쓰고 싶다면, `gh-pages` 브랜치를 만들어 같은 파일을 올리고 Branch에서 `gh-pages`를 고르면 돼요.
+4. 1~2분 뒤 `https://내아이디.github.io/my-franklin/` 주소가 생겨요.
+5. 2단계에서 만든 이메일·비밀번호로 로그인하면 끝! 한 번 로그인하면 그 기기에서는 계속 유지돼요.
+
+> 휴대폰에서는 사이트를 연 뒤 공유 → **홈 화면에 추가**를 하면 앱처럼 쓸 수 있어요.
+
+---
+
+## 안전한가요?
+
+- `js/config.js`의 키는 **공개용(publishable) 키**라서 코드가 공개돼도 괜찮아요.
+- 모든 표에 RLS(행 수준 보안)를 걸어 **로그인한 본인 데이터만** 읽고 쓸 수 있어요.
+- 사진은 **비공개 저장소**에 저장되고, 볼 때마다 1시간짜리 임시 주소로 열려요.
+- 절대로 `service_role`(secret) 키는 코드에 넣지 마세요.
+
+## 사용 팁
+
+| 메뉴 | 팁 |
+|---|---|
+| 오늘 | 사명서, 오늘 할 일, D-Day, 플랜 진행률, 이번 달 가계를 한눈에 |
+| 캘린더 | 연간·월간·주간 전환, 오른쪽 위 가족 이름을 눌러 보이기/숨기기 |
+| 할 일 | A=꼭, B=해야, C=하면 좋은 일. 못 끝낸 일은 "다음 날로 이월" |
+| 2027 플랜 | 세부 단계를 체크하면 진행률이 자동으로 올라가요. 완료하면 "커리어에 기록" |
+| 가계부 | "자기계발"로 표시된 지출은 투자 금액으로 따로 모여요. 예산은 설정에서 |
+| 게시판 | 게시판을 마음대로 추가하고 목록형/카드형/갤러리형을 골라요 |
+| 커리어 | 이력을 쌓아 두면 이력서가 자동으로 만들어져요. 자기소개서는 지원처별로 복사해 쓰세요 |
+| 설정 | 데이터 백업(JSON)을 한 달에 한 번 받아 두는 걸 추천해요 |
+
+## 파일 구조
+
+```
+index.html          시작 화면
+css/style.css       디자인 (화이트 · 블랙 · 옐로)
+js/config.js        Supabase 주소와 공개 키
+js/app.js           로그인 · 메뉴 · 화면 전환
+js/pages/*.js       메뉴별 화면
+supabase/schema.sql DB 설정 (1단계에서 한 번 실행)
+```

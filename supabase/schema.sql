@@ -1,69 +1,213 @@
--- MY LIFE 2027: namespaced database schema
--- Run the entire script in Supabase Dashboard > SQL Editor.
+-- =====================================================================
+--  My Franklin 2027 · Supabase 스키마
+--  Supabase 대시보드 > SQL Editor > New query 에 전체 붙여넣고 Run
+--  (여러 번 실행해도 안전하게 작성되어 있습니다)
+-- =====================================================================
+
 create extension if not exists pgcrypto;
 
-create table if not exists public.days27_projects (
- id uuid primary key default gen_random_uuid(),
- user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
- title text not null, target_date date,
- status text not null default 'active' check(status in ('active','done','paused')),
- created_at timestamptz not null default now()
-);
-create table if not exists public.days27_tasks (
- id uuid primary key default gen_random_uuid(),
- user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
- project_id uuid references public.days27_projects(id) on delete set null,
- title text not null, due_date date,
- completed boolean not null default false,
- priority text not null default 'normal' check(priority in ('low','normal','high')),
- created_at timestamptz not null default now()
-);
-create table if not exists public.days27_events (
- id uuid primary key default gen_random_uuid(),
- user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
- title text not null, start_at timestamptz not null, end_at timestamptz,
- category text not null default '개인', family_member text, notes text,
- created_at timestamptz not null default now()
-);
-create table if not exists public.days27_career_records (
- id uuid primary key default gen_random_uuid(),
- user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
- title text not null, record_type text not null default 'certificate',
- institution text, target_date date, status text not null default 'in_progress',
- notes text, created_at timestamptz not null default now()
-);
-create table if not exists public.days27_transactions (
- id uuid primary key default gen_random_uuid(),
- user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
- title text not null, amount numeric(14,2) not null check(amount>0),
- transaction_type text not null check(transaction_type in ('income','expense')),
- category text not null, transaction_date date not null default current_date,
- notes text, created_at timestamptz not null default now()
+-- 1) 프로필 · 사명서 ---------------------------------------------------
+create table if not exists public.profile (
+  user_id     uuid primary key default auth.uid() references auth.users on delete cascade,
+  name        text,
+  headline    text,
+  email       text,
+  phone       text,
+  address     text,
+  birth       text,
+  intro       text,
+  mission     text,
+  core_values text,
+  updated_at  timestamptz default now()
 );
 
-alter table public.days27_projects enable row level security;
-alter table public.days27_tasks enable row level security;
-alter table public.days27_events enable row level security;
-alter table public.days27_career_records enable row level security;
-alter table public.days27_transactions enable row level security;
+-- 2) 가족 구성원 --------------------------------------------------------
+create table if not exists public.family_members (
+  id         uuid primary key default gen_random_uuid(),
+  user_id    uuid not null default auth.uid() references auth.users on delete cascade,
+  name       text not null,
+  color      text default '#111111',
+  sort       int  default 0,
+  created_at timestamptz default now()
+);
 
+-- 3) 일정 ---------------------------------------------------------------
+create table if not exists public.events (
+  id         uuid primary key default gen_random_uuid(),
+  user_id    uuid not null default auth.uid() references auth.users on delete cascade,
+  title      text not null,
+  start_date date not null,
+  end_date   date not null,
+  start_time text,
+  end_time   text,
+  member_id  uuid references public.family_members on delete set null,
+  memo       text,
+  created_at timestamptz default now()
+);
+create index if not exists events_range_idx on public.events (user_id, start_date, end_date);
+
+-- 4) 플랜(목표) · 세부 단계 ---------------------------------------------
+create table if not exists public.plans (
+  id          uuid primary key default gen_random_uuid(),
+  user_id     uuid not null default auth.uid() references auth.users on delete cascade,
+  year        int  default 2027,
+  category    text default '기타',
+  title       text not null,
+  description text,
+  start_date  date,
+  target_date date,
+  status      text default 'active',  -- active | done | hold
+  sort        int  default 0,
+  created_at  timestamptz default now()
+);
+
+create table if not exists public.milestones (
+  id         uuid primary key default gen_random_uuid(),
+  user_id    uuid not null default auth.uid() references auth.users on delete cascade,
+  plan_id    uuid not null references public.plans on delete cascade,
+  title      text not null,
+  due_date   date,
+  done       boolean default false,
+  done_at    date,
+  sort       int default 0,
+  created_at timestamptz default now()
+);
+
+-- 5) 할 일 (프랭클린 A/B/C) --------------------------------------------
+create table if not exists public.tasks (
+  id         uuid primary key default gen_random_uuid(),
+  user_id    uuid not null default auth.uid() references auth.users on delete cascade,
+  task_date  date not null,
+  title      text not null,
+  priority   text default 'B',     -- A | B | C
+  rank       int  default 1,
+  status     text default 'todo',  -- todo | doing | done | forwarded | canceled
+  plan_id    uuid references public.plans on delete set null,
+  memo       text,
+  created_at timestamptz default now()
+);
+create index if not exists tasks_date_idx on public.tasks (user_id, task_date);
+
+-- 6) D-Day --------------------------------------------------------------
+create table if not exists public.ddays (
+  id          uuid primary key default gen_random_uuid(),
+  user_id     uuid not null default auth.uid() references auth.users on delete cascade,
+  title       text not null,
+  target_date date not null,
+  pinned      boolean default true,
+  memo        text,
+  created_at  timestamptz default now()
+);
+
+-- 7) 가계부 -------------------------------------------------------------
+create table if not exists public.fin_categories (
+  id        uuid primary key default gen_random_uuid(),
+  user_id   uuid not null default auth.uid() references auth.users on delete cascade,
+  type      text not null check (type in ('income','expense')),
+  name      text not null,
+  budget    bigint default 0,
+  is_growth boolean default false,   -- 자기계발 투자로 집계
+  sort      int default 0
+);
+
+create table if not exists public.transactions (
+  id          uuid primary key default gen_random_uuid(),
+  user_id     uuid not null default auth.uid() references auth.users on delete cascade,
+  tx_date     date not null,
+  type        text not null check (type in ('income','expense')),
+  category_id uuid references public.fin_categories on delete set null,
+  amount      bigint not null,
+  memo        text,
+  created_at  timestamptz default now()
+);
+create index if not exists tx_date_idx on public.transactions (user_id, tx_date);
+
+-- 8) 게시판 -------------------------------------------------------------
+create table if not exists public.boards (
+  id          uuid primary key default gen_random_uuid(),
+  user_id     uuid not null default auth.uid() references auth.users on delete cascade,
+  name        text not null,
+  view_type   text default 'list',  -- list | card | gallery
+  description text,
+  sort        int default 0,
+  created_at  timestamptz default now()
+);
+
+create table if not exists public.posts (
+  id         uuid primary key default gen_random_uuid(),
+  user_id    uuid not null default auth.uid() references auth.users on delete cascade,
+  board_id   uuid not null references public.boards on delete cascade,
+  title      text not null,
+  content    text,
+  post_date  date default current_date,
+  image_path text,
+  created_at timestamptz default now(),
+  updated_at timestamptz default now()
+);
+
+-- 9) 갤러리 -------------------------------------------------------------
+create table if not exists public.photos (
+  id         uuid primary key default gen_random_uuid(),
+  user_id    uuid not null default auth.uid() references auth.users on delete cascade,
+  path       text not null,
+  caption    text,
+  taken_date date default current_date,
+  created_at timestamptz default now()
+);
+
+-- 10) 커리어 · 문서 ----------------------------------------------------
+create table if not exists public.career_items (
+  id          uuid primary key default gen_random_uuid(),
+  user_id     uuid not null default auth.uid() references auth.users on delete cascade,
+  kind        text not null,  -- experience | education | certificate | training | project | award | language | skill
+  title       text not null,
+  org         text,
+  role        text,
+  start_date  date,
+  end_date    date,
+  is_current  boolean default false,
+  description text,
+  sort        int default 0,
+  created_at  timestamptz default now()
+);
+
+create table if not exists public.documents (
+  id         uuid primary key default gen_random_uuid(),
+  user_id    uuid not null default auth.uid() references auth.users on delete cascade,
+  kind       text not null,  -- cover (자기소개서)
+  title      text not null,
+  content    jsonb default '{}'::jsonb,
+  created_at timestamptz default now(),
+  updated_at timestamptz default now()
+);
+
+-- =====================================================================
+--  보안: 로그인한 "본인" 데이터만 읽고 쓸 수 있도록 잠금 (RLS)
+-- =====================================================================
 do $$
-declare t text; p text;
+declare t text;
 begin
- foreach t in array array['projects','tasks','events','career_records','transactions'] loop
-  p := 'days27_users_manage_own_' || t;
-  execute format('drop policy if exists %I on public.days27_%I',p,t);
-  execute format('create policy %I on public.days27_%I for all to authenticated using (auth.uid() = user_id) with check (auth.uid() = user_id)',p,t);
- end loop;
+  foreach t in array array['profile','family_members','events','plans','milestones','tasks',
+                           'ddays','fin_categories','transactions','boards','posts','photos',
+                           'career_items','documents']
+  loop
+    execute format('alter table public.%I enable row level security', t);
+    execute format('drop policy if exists own_rows on public.%I', t);
+    execute format('create policy own_rows on public.%I for all to authenticated
+                    using (user_id = auth.uid()) with check (user_id = auth.uid())', t);
+    execute format('revoke all on public.%I from anon', t);
+    execute format('grant select, insert, update, delete on public.%I to authenticated', t);
+  end loop;
 end $$;
 
-create index if not exists days27_idx_events_user_start on public.days27_events(user_id,start_at);
-create index if not exists days27_idx_tasks_user_due on public.days27_tasks(user_id,due_date);
-create index if not exists days27_idx_transactions_user_date on public.days27_transactions(user_id,transaction_date);
+-- =====================================================================
+--  사진 저장소 (비공개 버킷)
+-- =====================================================================
+insert into storage.buckets (id, name, public)
+values ('photos', 'photos', false)
+on conflict (id) do nothing;
 
--- Explicit API grants: RLS policies still enforce per-user row access.
-grant select, insert, update, delete on public.days27_projects to authenticated;
-grant select, insert, update, delete on public.days27_tasks to authenticated;
-grant select, insert, update, delete on public.days27_events to authenticated;
-grant select, insert, update, delete on public.days27_career_records to authenticated;
-grant select, insert, update, delete on public.days27_transactions to authenticated;
+drop policy if exists photos_own on storage.objects;
+create policy photos_own on storage.objects for all to authenticated
+  using      (bucket_id = 'photos' and (storage.foldername(name))[1] = auth.uid()::text)
+  with check (bucket_id = 'photos' and (storage.foldername(name))[1] = auth.uid()::text);
